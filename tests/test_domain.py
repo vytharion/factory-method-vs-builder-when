@@ -2,7 +2,14 @@ from datetime import date
 
 import pytest
 
-from reports.domain import PageOrientation, Report, ReportFormat, ReportSection
+from reports.domain import (
+    CompressionType,
+    DeliveryChannel,
+    PageOrientation,
+    Report,
+    ReportFormat,
+    ReportSection,
+)
 
 
 def _sample_sections() -> tuple[ReportSection, ...]:
@@ -79,3 +86,8 @@ def test_optional_configuration_knobs_default_off():
     assert report.include_charts is False
     assert report.footer_text is None
     assert report.filters == ()
+    assert report.delivery_channel is DeliveryChannel.LOCAL
+    assert report.compression is CompressionType.NONE
+    assert report.locale == "en-US"
+    assert report.include_header is False
+    assert report.header_text is None

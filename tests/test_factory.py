@@ -2,11 +2,23 @@ from datetime import date
 
 import pytest
 
-from reports.domain import PageOrientation, Report, ReportFormat
+from reports.domain import (
+    CompressionType,
+    DeliveryChannel,
+    PageOrientation,
+    Report,
+    ReportFormat,
+    ReportSection,
+)
 from reports.factory import (
+    FinancialEmailPdfFactory,
     FinancialReportFactory,
+    FinancialS3CompressedPdfFactory,
+    MarketingEmailHtmlLocalizedFactory,
     MarketingReportFactory,
+    OperationsFtpCsvFactory,
     OperationsReportFactory,
+    ParametricReportFactory,
     ReportFactory,
 )
 
@@ -84,3 +96,99 @@ def test_default_orientation_is_portrait():
     report = FinancialReportFactory().create_report(GENERATED_ON)
 
     assert report.orientation is PageOrientation.PORTRAIT
+
+
+def test_default_delivery_channel_is_local():
+    report = FinancialReportFactory().create_report(GENERATED_ON)
+
+    assert report.delivery_channel is DeliveryChannel.LOCAL
+    assert report.compression is CompressionType.NONE
+    assert report.locale == "en-US"
+    assert report.include_header is False
+    assert report.header_text is None
+
+
+def test_email_variant_overrides_delivery_and_footer():
+    report = FinancialEmailPdfFactory().create_report(GENERATED_ON)
+
+    assert report.delivery_channel is DeliveryChannel.EMAIL
+    assert report.fmt is ReportFormat.PDF
+    assert report.footer_text == "Delivered by the finance mailer job."
+
+
+def test_s3_compressed_variant_sets_channel_and_compression():
+    report = FinancialS3CompressedPdfFactory().create_report(GENERATED_ON)
+
+    assert report.delivery_channel is DeliveryChannel.S3
+    assert report.compression is CompressionType.GZIP
+    assert report.fmt is ReportFormat.PDF
+
+
+def test_ftp_zip_variant_sets_channel_and_compression():
+    report = OperationsFtpCsvFactory().create_report(GENERATED_ON)
+
+    assert report.delivery_channel is DeliveryChannel.FTP
+    assert report.compression is CompressionType.ZIP
+    assert report.fmt is ReportFormat.CSV
+
+
+def test_localized_marketing_variant_sets_locale_and_header():
+    report = MarketingEmailHtmlLocalizedFactory().create_report(GENERATED_ON)
+
+    assert report.locale == "vi-VN"
+    assert report.include_header is True
+    assert report.header_text == "Marketing Weekly"
+    assert report.delivery_channel is DeliveryChannel.EMAIL
+
+
+def test_variant_count_grows_with_combinatorial_axes():
+    """As axes multiply, so do the concrete subclasses — that is the pain."""
+    variants: list[ReportFactory] = [
+        FinancialReportFactory(),
+        FinancialEmailPdfFactory(),
+        FinancialS3CompressedPdfFactory(),
+        OperationsReportFactory(),
+        OperationsFtpCsvFactory(),
+        MarketingReportFactory(),
+        MarketingEmailHtmlLocalizedFactory(),
+    ]
+
+    reports = [f.create_report(GENERATED_ON) for f in variants]
+
+    assert len(reports) == len(variants)
+    channels = {r.delivery_channel for r in reports}
+    assert DeliveryChannel.EMAIL in channels
+    assert DeliveryChannel.S3 in channels
+    assert DeliveryChannel.FTP in channels
+
+
+def test_parametric_factory_accepts_every_axis_as_a_positional_argument():
+    """The escape hatch: cram every axis into __init__.
+
+    Notice how a caller must remember eleven positional arguments in
+    the correct order. Add one more axis and every call site breaks.
+    """
+    factory = ParametricReportFactory(
+        "Custom Report",
+        (ReportSection(heading="Overview", body="short body text here."),),
+        ReportFormat.PDF,
+        "team-x",
+        PageOrientation.LANDSCAPE,
+        DeliveryChannel.EMAIL,
+        CompressionType.GZIP,
+        "vi-VN",
+        True,
+        "Custom Header",
+        "Custom Footer",
+    )
+
+    report = factory.create_report(GENERATED_ON)
+
+    assert report.title == "Custom Report"
+    assert report.orientation is PageOrientation.LANDSCAPE
+    assert report.delivery_channel is DeliveryChannel.EMAIL
+    assert report.compression is CompressionType.GZIP
+    assert report.locale == "vi-VN"
+    assert report.include_header is True
+    assert report.header_text == "Custom Header"
+    assert report.footer_text == "Custom Footer"

@@ -17,6 +17,19 @@ class PageOrientation(str, Enum):
     LANDSCAPE = "landscape"
 
 
+class DeliveryChannel(str, Enum):
+    LOCAL = "local"
+    EMAIL = "email"
+    S3 = "s3"
+    FTP = "ftp"
+
+
+class CompressionType(str, Enum):
+    NONE = "none"
+    GZIP = "gzip"
+    ZIP = "zip"
+
+
 @dataclass(frozen=True)
 class ReportSection:
     heading: str
@@ -37,6 +50,11 @@ class Report:
     footer_text: Optional[str] = None
     filters: tuple[str, ...] = field(default_factory=tuple)
     page_size: str = "A4"
+    delivery_channel: DeliveryChannel = DeliveryChannel.LOCAL
+    compression: CompressionType = CompressionType.NONE
+    locale: str = "en-US"
+    include_header: bool = False
+    header_text: Optional[str] = None
 
     def word_count(self) -> int:
         return sum(len(section.body.split()) for section in self.sections)
