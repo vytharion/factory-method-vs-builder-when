@@ -13,6 +13,7 @@ from reports.factory import (
     ReportFactory,
 )
 from reports.builder import (
+    ReportBuildError,
     ReportBuilder,
     financial_report,
     marketing_report,
@@ -31,6 +32,7 @@ __all__ = [
     "OperationsReportFactory",
     "MarketingReportFactory",
     "ReportBuilder",
+    "ReportBuildError",
     "financial_report",
     "operations_report",
     "marketing_report",

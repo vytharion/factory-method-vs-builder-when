@@ -14,6 +14,15 @@ from reports.domain import (
 )
 
 
+class ReportBuildError(ValueError):
+    """Raised by ReportBuilder.build() when required fields are missing or inconsistent.
+
+    Subclasses ValueError so callers that already trap the wide bucket keep
+    working, but the specific type lets tests + upstream handlers pick out
+    builder-shaped failures without matching on message text.
+    """
+
+
 @dataclass
 class _BuilderState:
     title: Optional[str] = None
@@ -155,11 +164,15 @@ class ReportBuilder:
 
     def build(self, generated_on: date) -> Report:
         state = self._state
+        self._validate(state)
+        assert state.title is not None
+        assert state.author is not None
+        assert state.fmt is not None
         return Report(
-            title=state.title or "",
+            title=state.title,
             sections=tuple(state.sections),
-            fmt=state.fmt or ReportFormat.PDF,
-            author=state.author or "",
+            fmt=state.fmt,
+            author=state.author,
             generated_on=generated_on,
             orientation=state.orientation,
             include_summary=state.include_summary,
@@ -173,6 +186,65 @@ class ReportBuilder:
             include_header=state.include_header,
             header_text=state.header_text,
         )
+
+    @staticmethod
+    def _validate(state: _BuilderState) -> None:
+        _require_non_blank(state.title, "title")
+        _require_non_blank(state.author, "author")
+        _require_format(state.fmt)
+        _require_sections(state.sections)
+        _require_page_size(state.page_size)
+        _require_locale(state.locale)
+        _require_header_pairing(state.include_header, state.header_text)
+        _require_no_blank_filters(state.filters)
+
+
+def _require_non_blank(value: Optional[str], field_name: str) -> None:
+    if value is None or not value.strip():
+        raise ReportBuildError(
+            f"{field_name} is required and must be non-empty before build()"
+        )
+
+
+def _require_format(fmt: Optional[ReportFormat]) -> None:
+    if fmt is None:
+        raise ReportBuildError(
+            "format is required — call as_pdf() / as_csv() / as_html() / "
+            "with_format(...) before build()"
+        )
+
+
+def _require_sections(sections: list[ReportSection]) -> None:
+    if not sections:
+        raise ReportBuildError(
+            "at least one section is required — call add_section(...) before build()"
+        )
+
+
+def _require_page_size(page_size: str) -> None:
+    if not page_size or not page_size.strip():
+        raise ReportBuildError("page_size must be a non-empty string")
+
+
+def _require_locale(locale: str) -> None:
+    if not locale or not locale.strip():
+        raise ReportBuildError("locale must be a non-empty string")
+
+
+def _require_header_pairing(include_header: bool, header_text: Optional[str]) -> None:
+    if not include_header:
+        return
+    if header_text is None or not header_text.strip():
+        raise ReportBuildError(
+            "header_text must be non-empty when include_header is enabled — "
+            "call with_header(text) instead of setting the flag alone"
+        )
+
+
+def _require_no_blank_filters(filters: list[str]) -> None:
+    for expression in filters:
+        if not expression or not expression.strip():
+            raise ReportBuildError("filter expressions must be non-empty strings")
 
 
 def financial_report() -> ReportBuilder:
