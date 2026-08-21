@@ -1,9 +1,22 @@
-from reports.domain import Report, ReportSection, ReportFormat, PageOrientation
+from reports.domain import (
+    CompressionType,
+    DeliveryChannel,
+    PageOrientation,
+    Report,
+    ReportFormat,
+    ReportSection,
+)
 from reports.factory import (
     FinancialReportFactory,
     MarketingReportFactory,
     OperationsReportFactory,
     ReportFactory,
+)
+from reports.builder import (
+    ReportBuilder,
+    financial_report,
+    marketing_report,
+    operations_report,
 )
 
 __all__ = [
@@ -11,8 +24,14 @@ __all__ = [
     "ReportSection",
     "ReportFormat",
     "PageOrientation",
+    "DeliveryChannel",
+    "CompressionType",
     "ReportFactory",
     "FinancialReportFactory",
     "OperationsReportFactory",
     "MarketingReportFactory",
+    "ReportBuilder",
+    "financial_report",
+    "operations_report",
+    "marketing_report",
 ]
